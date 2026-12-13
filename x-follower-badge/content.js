@@ -1,5 +1,5 @@
-// X Follower Tracker & Enhancer - Content Script v2.0.4
-// Features: Zero-Network Interceptor Bridge, CRM Tags & Notes, Trust Signals, Hover Card, Timeline Dimmer, Video Speed Controller
+// X Follower Tracker & Enhancer - Content Script v3.0.0
+// Features: Zero-Network Interceptor Bridge, CRM Tags & Notes, Trust Signals, Hover Card, Smart Feed Filtering, Thread Unroller, Video Speed Controller
 
 (() => {
   let liveQueryId = "G3KGOASz96M-Qu0nwmGXNg";
@@ -18,6 +18,18 @@
     minFollowerThreshold: 50,
     dimOpacity: 25,
     undimOnHover: false,
+    // Smart Feed Filtering & Anti-Spam (v3.0.0)
+    filterAction: 'dim', // 'dim' | 'collapse' | 'hide'
+    highlightVipTags: true,
+    dimSpamTags: true,
+    hidePromotedPosts: false,
+    dimLowRatio: false,
+    minRatioThreshold: 0.2,
+    dimBlueCheckLowFollowers: false,
+    dimNewAccounts: false,
+    mutedKeywords: '',
+    // Thread Unroller & Reader Mode (v3.0.0)
+    threadUnrollerEnabled: true,
     // Video Speed Controller
     videoSpeedEnabled: true,
     videoPreferredSpeed: 1,
@@ -34,6 +46,8 @@
   const processedTweets = new WeakMap(); // article -> handle
   const expandedElements = new WeakSet();
   const memoryCache = new Map(); // handle -> profile object
+  const threadTweetStore = new Map(); // tweetId -> intercepted tweet object
+  let compiledMuteMatchers = []; // [{ label, test(text) }]
   let crmData = {}; // handle -> { tags: [], note: "", updatedAt: 0 }
   const queue = [];
   let draining = false;
@@ -133,13 +147,38 @@
 
   // --- Settings & UI Classes ---
 
+  function compileMuteKeywords(raw) {
+    compiledMuteMatchers = [];
+    if (!raw || typeof raw !== "string") return;
+    const tokens = raw
+      .split(/[\n,]+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    for (const token of tokens) {
+      if (token.startsWith("/") && token.lastIndexOf("/") > 0) {
+        const lastSlash = token.lastIndexOf("/");
+        const pattern = token.slice(1, lastSlash);
+        const flags = token.slice(lastSlash + 1) || "i";
+        try {
+          const re = new RegExp(pattern, flags);
+          compiledMuteMatchers.push({ label: token, test: (t) => re.test(t) });
+          continue;
+        } catch (_) {}
+      }
+      const lower = token.toLowerCase();
+      compiledMuteMatchers.push({ label: token, test: (t) => t.toLowerCase().includes(lower) });
+    }
+  }
+
   function applySettingsClasses() {
     document.documentElement.classList.toggle("xfb-hide-badges", !settings.showFollowerBadge);
     document.documentElement.classList.toggle("xfb-hide-ratio", !settings.showRatio);
     document.documentElement.classList.toggle("xfb-hide-new-account", !settings.showNewAccountWarning);
     document.documentElement.classList.toggle("xfb-hide-tags", !settings.showCrmTags);
+    document.documentElement.classList.toggle("xfb-hide-thread-btn", !settings.threadUnrollerEnabled);
     document.documentElement.style.setProperty("--xfb-dim-opacity", (settings.dimOpacity / 100).toString());
     document.documentElement.classList.toggle("xfb-undim-on-hover", settings.undimOnHover);
+    compileMuteKeywords(settings.mutedKeywords);
   }
 
   async function loadSettings() {
@@ -155,6 +194,16 @@
         "dimOpacity",
         "undimOnHover",
         "customQueryId",
+        "filterAction",
+        "highlightVipTags",
+        "dimSpamTags",
+        "hidePromotedPosts",
+        "dimLowRatio",
+        "minRatioThreshold",
+        "dimBlueCheckLowFollowers",
+        "dimNewAccounts",
+        "mutedKeywords",
+        "threadUnrollerEnabled",
         "videoSpeedEnabled",
         "videoPreferredSpeed",
         "videoPresets",
@@ -176,6 +225,17 @@
       if (stored.dimOpacity !== undefined) settings.dimOpacity = Number(stored.dimOpacity);
       if (stored.undimOnHover !== undefined) settings.undimOnHover = Boolean(stored.undimOnHover);
       if (stored.customQueryId) liveQueryId = stored.customQueryId;
+      // Smart Feed Filtering & Thread Unroller
+      if (stored.filterAction !== undefined) settings.filterAction = stored.filterAction;
+      if (stored.highlightVipTags !== undefined) settings.highlightVipTags = Boolean(stored.highlightVipTags);
+      if (stored.dimSpamTags !== undefined) settings.dimSpamTags = Boolean(stored.dimSpamTags);
+      if (stored.hidePromotedPosts !== undefined) settings.hidePromotedPosts = Boolean(stored.hidePromotedPosts);
+      if (stored.dimLowRatio !== undefined) settings.dimLowRatio = Boolean(stored.dimLowRatio);
+      if (stored.minRatioThreshold !== undefined) settings.minRatioThreshold = Number(stored.minRatioThreshold);
+      if (stored.dimBlueCheckLowFollowers !== undefined) settings.dimBlueCheckLowFollowers = Boolean(stored.dimBlueCheckLowFollowers);
+      if (stored.dimNewAccounts !== undefined) settings.dimNewAccounts = Boolean(stored.dimNewAccounts);
+      if (stored.mutedKeywords !== undefined) settings.mutedKeywords = String(stored.mutedKeywords);
+      if (stored.threadUnrollerEnabled !== undefined) settings.threadUnrollerEnabled = Boolean(stored.threadUnrollerEnabled);
       // Video speed settings
       if (stored.videoSpeedEnabled !== undefined) settings.videoSpeedEnabled = Boolean(stored.videoSpeedEnabled);
       if (stored.videoPreferredSpeed !== undefined) settings.videoPreferredSpeed = Number(stored.videoPreferredSpeed);
@@ -197,6 +257,7 @@
     applyDimmerToAll();
     // Kick off video scanner after settings are ready
     if (typeof xvsScanForVideos === 'function') xvsScanForVideos();
+    if (typeof xvsUpdateAllFromSettings === 'function') xvsUpdateAllFromSettings();
   }
 
   chrome.storage.onChanged.addListener((changes, area) => {
@@ -235,8 +296,40 @@
       settings.undimOnHover = Boolean(changes.undimOnHover.newValue);
       applySettingsClasses();
     }
+    // Smart Feed Filtering & Thread Unroller live updates
+    const filterKeys = [
+      "filterAction",
+      "highlightVipTags",
+      "dimSpamTags",
+      "hidePromotedPosts",
+      "dimLowRatio",
+      "minRatioThreshold",
+      "dimBlueCheckLowFollowers",
+      "dimNewAccounts",
+      "mutedKeywords",
+    ];
+    if (filterKeys.some((k) => changes[k] !== undefined)) {
+      if (changes.filterAction !== undefined) settings.filterAction = changes.filterAction.newValue;
+      if (changes.highlightVipTags !== undefined) settings.highlightVipTags = Boolean(changes.highlightVipTags.newValue);
+      if (changes.dimSpamTags !== undefined) settings.dimSpamTags = Boolean(changes.dimSpamTags.newValue);
+      if (changes.hidePromotedPosts !== undefined) settings.hidePromotedPosts = Boolean(changes.hidePromotedPosts.newValue);
+      if (changes.dimLowRatio !== undefined) settings.dimLowRatio = Boolean(changes.dimLowRatio.newValue);
+      if (changes.minRatioThreshold !== undefined) settings.minRatioThreshold = Number(changes.minRatioThreshold.newValue);
+      if (changes.dimBlueCheckLowFollowers !== undefined) settings.dimBlueCheckLowFollowers = Boolean(changes.dimBlueCheckLowFollowers.newValue);
+      if (changes.dimNewAccounts !== undefined) settings.dimNewAccounts = Boolean(changes.dimNewAccounts.newValue);
+      if (changes.mutedKeywords !== undefined) settings.mutedKeywords = String(changes.mutedKeywords.newValue || "");
+      applySettingsClasses();
+      applyDimmerToAll();
+    }
+    if (changes.threadUnrollerEnabled !== undefined) {
+      settings.threadUnrollerEnabled = Boolean(changes.threadUnrollerEnabled.newValue);
+      applySettingsClasses();
+    }
     if (changes.xfb_crm !== undefined) {
       crmData = changes.xfb_crm.newValue || {};
+      document.querySelectorAll('article[data-testid="tweet"]').forEach((art) => {
+        processedTweets.delete(art);
+      });
       scan();
     }
     if (changes.customQueryId !== undefined) {
@@ -281,6 +374,15 @@
     }
   }
 
+  function ingestTweets(tweets) {
+    if (!Array.isArray(tweets)) return;
+    for (const t of tweets) {
+      if (t && t.id) {
+        threadTweetStore.set(String(t.id), t);
+      }
+    }
+  }
+
   window.addEventListener("message", (e) => {
     if (!e.data || typeof e.data !== "object") return;
 
@@ -298,10 +400,15 @@
         chrome.storage.local.set({ customQueryId: liveQueryId }).catch(() => {});
       }
       ingestProfiles(e.data.profiles);
+      ingestTweets(e.data.tweets);
     }
 
     if (e.data.type === "__XFB_PROFILES_INTERCEPTED__") {
       ingestProfiles(e.data.profiles);
+    }
+
+    if (e.data.type === "__XFB_TWEETS_INTERCEPTED__") {
+      ingestTweets(e.data.tweets);
     }
   });
 
@@ -613,7 +720,148 @@
       }
     }
 
+    // Thread Unroller pill (shown on /status/ pages for the thread author's root tweet)
+    if (window.location.pathname.includes("/status/")) {
+      const threadBtn = document.createElement("button");
+      threadBtn.type = "button";
+      threadBtn.className = "xfb-thread-btn";
+      threadBtn.textContent = "🧵 Read Thread";
+      threadBtn.title = "Unroll & read this thread in distraction-free Reader Mode";
+      threadBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        e.preventDefault();
+        openThreadReader(threadBtn.closest("article"), handle);
+      });
+      group.appendChild(threadBtn);
+    }
+
     return group;
+  }
+
+  function isPromotedTweet(article) {
+    if (!article) return false;
+    if (article.querySelector('[data-testid="placementTracking"]')) return true;
+    const spans = article.querySelectorAll("span");
+    for (const sp of spans) {
+      if (sp.closest('[data-testid="tweetText"]')) continue;
+      const txt = sp.textContent?.trim();
+      if (txt === "Ad" || txt === "Promoted") return true;
+    }
+    return false;
+  }
+
+  function evaluateArticleFilter(article, handle, profile) {
+    if (settings.hidePromotedPosts && isPromotedTweet(article)) {
+      return { filter: true, forceHide: true, highlight: false, reason: "Promoted Post" };
+    }
+
+    const crm = handle ? getCrmUser(handle) : null;
+    const tags = (crm?.tags || []).map((t) => t.toLowerCase());
+    const hasVipTag = tags.some(
+      (t) => t.includes("vip") || t.includes("founder") || t.includes("ceo") || t.includes("vc") || t.includes("investor") || t.includes("dev")
+    );
+    const hasSpamTag = tags.some((t) => t.includes("spam") || t.includes("bot") || t.includes("mute"));
+
+    if (settings.dimSpamTags && hasSpamTag) {
+      return { filter: true, forceHide: false, highlight: false, reason: "Tagged Spam/Bot" };
+    }
+
+    if (compiledMuteMatchers.length > 0) {
+      const tweetText = article.querySelector('[data-testid="tweetText"]')?.textContent || "";
+      if (tweetText) {
+        for (const m of compiledMuteMatchers) {
+          if (m.test(tweetText)) {
+            return { filter: true, forceHide: false, highlight: false, reason: `Keyword: ${m.label}` };
+          }
+        }
+      }
+    }
+
+    if (profile && typeof profile.count === "number") {
+      if (settings.dimLowFollowers && profile.count < settings.minFollowerThreshold) {
+        return { filter: true, forceHide: false, highlight: false, reason: `< ${settings.minFollowerThreshold} followers` };
+      }
+      if (settings.dimBlueCheckLowFollowers && profile.verified && profile.count < settings.minFollowerThreshold) {
+        return { filter: true, forceHide: false, highlight: false, reason: "Low-follower Blue-Check" };
+      }
+      if (
+        settings.dimLowRatio &&
+        typeof profile.following === "number" &&
+        profile.following > 50 &&
+        profile.count / profile.following < settings.minRatioThreshold
+      ) {
+        return { filter: true, forceHide: false, highlight: false, reason: `Ratio < ${settings.minRatioThreshold}x` };
+      }
+      if (settings.dimNewAccounts && profile.createdAt && isNewAccount(profile.createdAt)) {
+        return { filter: true, forceHide: false, highlight: false, reason: "New account (<30d)" };
+      }
+    }
+
+    return {
+      filter: false,
+      forceHide: false,
+      highlight: Boolean(settings.highlightVipTags && hasVipTag),
+      reason: "",
+    };
+  }
+
+  function applyArticleFilterState(article, badgeGroup, handle, profile) {
+    const state = evaluateArticleFilter(article, handle, profile);
+
+    // Clear previous states
+    article.classList.remove("xfb-dimmed-tweet");
+    article.removeAttribute("data-xfb-dimmed");
+    article.removeAttribute("data-xfb-hidden");
+    article.removeAttribute("data-xfb-collapsed");
+    article.removeAttribute("data-xfb-highlight");
+    if (badgeGroup) {
+      badgeGroup.removeAttribute("data-dimmed");
+      badgeGroup.removeAttribute("data-hidden");
+      badgeGroup.removeAttribute("data-highlight");
+    }
+
+    const oldBar = article.querySelector(":scope > .xfb-collapse-bar");
+    if (oldBar) oldBar.remove();
+
+    if (state.highlight) {
+      article.setAttribute("data-xfb-highlight", "true");
+      if (badgeGroup) badgeGroup.setAttribute("data-highlight", "true");
+    }
+
+    if (!state.filter) return;
+
+    if (state.forceHide || settings.filterAction === "hide") {
+      article.setAttribute("data-xfb-hidden", "true");
+      if (badgeGroup) badgeGroup.setAttribute("data-hidden", "true");
+      return;
+    }
+
+    if (settings.filterAction === "collapse") {
+      if (article.dataset.xfbRevealed === "true") return;
+      article.setAttribute("data-xfb-collapsed", "true");
+      const bar = document.createElement("div");
+      bar.className = "xfb-collapse-bar";
+      bar.innerHTML = `<span class="xfb-collapse-reason">🔇 Filtered (${escapeHtml(state.reason)})</span>`;
+      const revealBtn = document.createElement("button");
+      revealBtn.type = "button";
+      revealBtn.className = "xfb-collapse-reveal-btn";
+      revealBtn.textContent = "Show";
+      revealBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        e.preventDefault();
+        article.dataset.xfbRevealed = "true";
+        article.removeAttribute("data-xfb-collapsed");
+        bar.remove();
+      });
+      bar.appendChild(revealBtn);
+      article.prepend(bar);
+      return;
+    }
+
+    // Default: 'dim'
+    article.classList.add("xfb-dimmed-tweet");
+    article.setAttribute("data-xfb-dimmed", "true");
+    if (badgeGroup) badgeGroup.setAttribute("data-dimmed", "true");
   }
 
   function insertBadge(article, handle, profile, isError = false) {
@@ -626,30 +874,14 @@
     const badgeGroup = buildBadgeGroup(handle, profile, isError);
     link.insertAdjacentElement("afterend", badgeGroup);
 
-    // Apply Dimmer
-    const shouldDim = Boolean(
-      settings.dimLowFollowers &&
-      profile &&
-      typeof profile.count === "number" &&
-      profile.count < settings.minFollowerThreshold
-    );
-
-    if (shouldDim) {
-      article.classList.add("xfb-dimmed-tweet");
-      article.setAttribute("data-xfb-dimmed", "true");
-      badgeGroup.setAttribute("data-dimmed", "true");
-    } else {
-      article.classList.remove("xfb-dimmed-tweet");
-      article.removeAttribute("data-xfb-dimmed");
-      badgeGroup.removeAttribute("data-dimmed");
-    }
+    applyArticleFilterState(article, badgeGroup, handle, profile);
 
     // Protect against React className resets on mouseenter
     if (!article.__xfbDimmerHooked) {
       article.__xfbDimmerHooked = true;
       article.addEventListener("mouseenter", () => {
         const bg = article.querySelector(":scope > .xfb-badge-group, .xfb-badge-group");
-        if (settings.dimLowFollowers && bg && bg.getAttribute("data-dimmed") === "true") {
+        if (bg && bg.getAttribute("data-dimmed") === "true") {
           article.classList.add("xfb-dimmed-tweet");
           article.setAttribute("data-xfb-dimmed", "true");
         }
@@ -663,22 +895,7 @@
       if (!handle) return;
       const cached = readCache(handle);
       const bg = article.querySelector(".xfb-badge-group");
-      const shouldDim = Boolean(
-        settings.dimLowFollowers &&
-        cached &&
-        typeof cached.count === "number" &&
-        cached.count < settings.minFollowerThreshold
-      );
-
-      if (shouldDim) {
-        article.classList.add("xfb-dimmed-tweet");
-        article.setAttribute("data-xfb-dimmed", "true");
-        if (bg) bg.setAttribute("data-dimmed", "true");
-      } else {
-        article.classList.remove("xfb-dimmed-tweet");
-        article.removeAttribute("data-xfb-dimmed");
-        if (bg) bg.removeAttribute("data-dimmed");
-      }
+      applyArticleFilterState(article, bg, handle, cached);
     });
   }
 
@@ -915,6 +1132,318 @@
     return str.replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
   }
 
+  // --- Thread Unroller & Reader Mode (v3.0.0) ---
+
+  let activeThreadModal = null;
+  let activeThreadLightbox = null;
+
+  function closeThreadLightbox() {
+    if (activeThreadLightbox) {
+      activeThreadLightbox.remove();
+      activeThreadLightbox = null;
+    }
+  }
+
+  function closeThreadReader() {
+    closeThreadLightbox();
+    if (activeThreadModal) {
+      activeThreadModal.remove();
+      activeThreadModal = null;
+    }
+  }
+
+  function getTweetIdFromArticle(article) {
+    const link = findPermalinkAnchor(article);
+    const href = link?.getAttribute("href") || "";
+    const m = href.match(/\/status\/(\d+)/);
+    return m ? m[1] : null;
+  }
+
+  function collectThreadTweets(rootArticle, authorHandle) {
+    const normalizedAuthor = (authorHandle || "").toLowerCase();
+    const urlStatusMatch = window.location.pathname.match(/\/status\/(\d+)/);
+    const rootId = (rootArticle && getTweetIdFromArticle(rootArticle)) || (urlStatusMatch ? urlStatusMatch[1] : null);
+    const rootStored = rootId ? threadTweetStore.get(rootId) : null;
+    const convId = rootStored?.conversationId || rootId;
+
+    const merged = new Map(); // id -> tweetObj
+
+    // 1. Pull from intercepted GraphQL tweet store
+    if (convId) {
+      for (const t of threadTweetStore.values()) {
+        if (t.handle !== normalizedAuthor) continue;
+        if (t.conversationId === convId || t.id === rootId || t.inReplyToId === rootId) {
+          merged.set(t.id, { ...t });
+        }
+      }
+    }
+
+    // 2. Merge / fallback from live DOM articles in the conversation
+    const articles = Array.from(document.querySelectorAll('main article[data-testid="tweet"], article[data-testid="tweet"]'));
+    let seenRoot = !rootId;
+    for (const art of articles) {
+      const id = getTweetIdFromArticle(art);
+      const handle = getHandleForTweet(art);
+      if (!id || !handle) continue;
+
+      if (id === rootId) seenRoot = true;
+
+      if (handle !== normalizedAuthor) {
+        // Once we've passed the root tweet and hit another user's reply, the author's thread ended
+        if (seenRoot && merged.size > 0) break;
+        continue;
+      }
+
+      if (!merged.has(id)) {
+        const textEl = art.querySelector('[data-testid="tweetText"]');
+        const timeEl = art.querySelector("time");
+        const mediaEls = art.querySelectorAll('img[src*="pbs.twimg.com/media"]');
+        const media = Array.from(mediaEls).map((img) => ({ type: "photo", url: img.src }));
+        const nameEl = art.querySelector('[data-testid="User-Name"] span');
+
+        merged.set(id, {
+          id,
+          conversationId: convId || id,
+          handle,
+          screenName: handle,
+          name: nameEl?.textContent?.trim() || handle,
+          avatar: getUserAvatarForTweet(art),
+          text: textEl ? textEl.innerText.trim() : "",
+          createdAt: timeEl?.getAttribute("datetime") || null,
+          media,
+        });
+      }
+    }
+
+    // Sort chronologically using BigInt Snowflake IDs
+    return Array.from(merged.values()).sort((a, b) => {
+      try {
+        const ba = BigInt(a.id);
+        const bb = BigInt(b.id);
+        return ba < bb ? -1 : ba > bb ? 1 : 0;
+      } catch (_) {
+        return a.id.localeCompare(b.id);
+      }
+    });
+  }
+
+  function linkifyTweetText(text) {
+    const escaped = escapeHtml(text || "");
+    return escaped
+      .replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener noreferrer">$1</a>')
+      .replace(/\n/g, "<br>");
+  }
+
+  function buildThreadMarkdown(tweets, profile, handle) {
+    const authorName = tweets[0]?.name || profile?.name || `@${handle}`;
+    const lines = [
+      `# Thread by ${authorName} (@${handle})`,
+      `> Source: ${window.location.href}`,
+      `> Posts: ${tweets.length}`,
+      "",
+      "---",
+      "",
+    ];
+    tweets.forEach((t, idx) => {
+      lines.push(`### ${idx + 1}/${tweets.length}`);
+      if (t.text) lines.push(t.text);
+      if (t.media && t.media.length > 0) {
+        lines.push("");
+        t.media.forEach((m) => lines.push(`![media](${m.url})`));
+      }
+      lines.push("");
+    });
+    return lines.join("\n");
+  }
+
+  function openThreadReader(rootArticle, handle) {
+    closeThreadReader();
+
+    const tweets = collectThreadTweets(rootArticle, handle);
+    const profile = readCache(handle) || {};
+    const first = tweets[0] || {};
+    const displayName = first.name || profile.name || handle;
+    const avatar = first.avatar || profile.avatar || (rootArticle ? getUserAvatarForTweet(rootArticle) : "") || "";
+    const followersStr = typeof profile.count === "number" ? `👥 ${formatCount(profile.count)}` : "";
+
+    const backdrop = document.createElement("div");
+    backdrop.className = "xfb-thread-backdrop";
+
+    const modal = document.createElement("div");
+    modal.className = "xfb-thread-modal";
+    modal.setAttribute("role", "dialog");
+    modal.setAttribute("aria-modal", "true");
+
+    let fontSize = 15;
+
+    modal.innerHTML = `
+      <div class="xfb-thread-header">
+        <div class="xfb-thread-author">
+          ${avatar ? `<img class="xfb-thread-avatar" src="${escapeHtml(avatar)}" alt="" />` : ""}
+          <div>
+            <div class="xfb-thread-name">${escapeHtml(displayName)} ${followersStr ? `<span class="xfb-badge">${followersStr}</span>` : ""}</div>
+            <div class="xfb-thread-meta">@${escapeHtml(handle)} · ${tweets.length} ${tweets.length === 1 ? "post" : "posts"}</div>
+          </div>
+        </div>
+        <div class="xfb-thread-actions">
+          <button type="button" class="xfb-thread-action-btn" id="xfbFontDown" title="Decrease font size">A-</button>
+          <button type="button" class="xfb-thread-action-btn" id="xfbFontUp" title="Increase font size">A+</button>
+          <button type="button" class="xfb-thread-action-btn xfb-thread-action-btn--primary" id="xfbCopyMd">Copy Markdown</button>
+          <button type="button" class="xfb-thread-action-btn" id="xfbDownloadMd">Save .md</button>
+          <button type="button" class="xfb-thread-close" id="xfbCloseThread" title="Close (Esc)">✕</button>
+        </div>
+      </div>
+      <div class="xfb-thread-body" id="xfbThreadBody" style="font-size:${fontSize}px;"></div>
+      <div class="xfb-thread-footer" id="xfbThreadStatus"></div>
+    `;
+
+    const bodyEl = modal.querySelector("#xfbThreadBody");
+    const allMedia = []; // { url, postNum, totalPosts }
+
+    if (tweets.length === 0) {
+      bodyEl.innerHTML = `<div class="xfb-thread-empty">No thread posts found yet. Scroll down to load more replies and try again.</div>`;
+    } else {
+      tweets.forEach((t, idx) => {
+        const item = document.createElement("div");
+        item.className = "xfb-thread-post";
+        const dateLabel = t.createdAt ? new Date(t.createdAt).toLocaleString() : "";
+        const mediaList = t.media || [];
+        const mediaHtml = mediaList
+          .map((m) => {
+            const mediaIdx = allMedia.length;
+            allMedia.push({ url: m.url, postNum: idx + 1, totalPosts: tweets.length });
+            return `
+              <div class="xfb-thread-media-card" data-media-idx="${mediaIdx}" title="Click to view full size">
+                <img class="xfb-thread-media" src="${escapeHtml(m.url)}" alt="Thread media" loading="lazy" />
+                <span class="xfb-thread-media-zoom">🔍</span>
+              </div>
+            `;
+          })
+          .join("");
+        item.innerHTML = `
+          <div class="xfb-thread-post-num">${idx + 1} / ${tweets.length}${dateLabel ? ` · <span>${escapeHtml(dateLabel)}</span>` : ""}</div>
+          <div class="xfb-thread-post-text">${linkifyTweetText(t.text)}</div>
+          ${mediaHtml ? `<div class="xfb-thread-media-grid" data-count="${Math.min(mediaList.length, 4)}">${mediaHtml}</div>` : ""}
+        `;
+        bodyEl.appendChild(item);
+      });
+
+      bodyEl.querySelectorAll(".xfb-thread-media-card").forEach((card) => {
+        card.addEventListener("click", (e) => {
+          e.stopPropagation();
+          const idx = parseInt(card.dataset.mediaIdx, 10) || 0;
+          openThreadLightbox(allMedia, idx);
+        });
+      });
+    }
+
+    backdrop.appendChild(modal);
+    document.body.appendChild(backdrop);
+    activeThreadModal = backdrop;
+
+    const statusEl = modal.querySelector("#xfbThreadStatus");
+    const showStatus = (msg) => {
+      statusEl.textContent = msg;
+      setTimeout(() => {
+        if (statusEl.textContent === msg) statusEl.textContent = "";
+      }, 2500);
+    };
+
+    modal.querySelector("#xfbCloseThread").addEventListener("click", closeThreadReader);
+    backdrop.addEventListener("click", (e) => {
+      if (e.target === backdrop) closeThreadReader();
+    });
+
+    modal.querySelector("#xfbFontDown").addEventListener("click", () => {
+      fontSize = Math.max(12, fontSize - 1);
+      bodyEl.style.fontSize = `${fontSize}px`;
+    });
+    modal.querySelector("#xfbFontUp").addEventListener("click", () => {
+      fontSize = Math.min(22, fontSize + 1);
+      bodyEl.style.fontSize = `${fontSize}px`;
+    });
+
+    modal.querySelector("#xfbCopyMd").addEventListener("click", async () => {
+      const md = buildThreadMarkdown(tweets, profile, handle);
+      try {
+        await navigator.clipboard.writeText(md);
+        showStatus(`✓ Copied ${tweets.length} posts as Markdown!`);
+      } catch (_) {
+        showStatus("⚠️ Clipboard permission denied");
+      }
+    });
+
+    modal.querySelector("#xfbDownloadMd").addEventListener("click", () => {
+      const md = buildThreadMarkdown(tweets, profile, handle);
+      const blob = new Blob([md], { type: "text/markdown;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `thread-${handle}-${tweets[0]?.id || Date.now()}.md`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showStatus("✓ Saved Markdown file");
+    });
+  }
+
+  function openThreadLightbox(allMedia, startIdx) {
+    closeThreadLightbox();
+    if (!allMedia || allMedia.length === 0) return;
+
+    let currentIdx = Math.max(0, Math.min(startIdx, allMedia.length - 1));
+
+    const lb = document.createElement("div");
+    lb.className = "xfb-thread-lightbox";
+    lb.innerHTML = `
+      <div class="xfb-lb-topbar">
+        <span class="xfb-lb-counter" id="xfbLbCounter"></span>
+        <div class="xfb-lb-top-actions">
+          <a class="xfb-lb-open-orig" id="xfbLbOrig" target="_blank" rel="noopener noreferrer">Open Original ↗</a>
+          <button type="button" class="xfb-lb-close" id="xfbLbClose" title="Close (Esc)">✕</button>
+        </div>
+      </div>
+      <div class="xfb-lb-stage">
+        <button type="button" class="xfb-lb-nav xfb-lb-prev" id="xfbLbPrev" title="Previous (←)">‹</button>
+        <img class="xfb-lb-img" id="xfbLbImg" src="" alt="Full resolution thread media" />
+        <button type="button" class="xfb-lb-nav xfb-lb-next" id="xfbLbNext" title="Next (→)">›</button>
+      </div>
+    `;
+
+    const imgEl = lb.querySelector("#xfbLbImg");
+    const counterEl = lb.querySelector("#xfbLbCounter");
+    const origEl = lb.querySelector("#xfbLbOrig");
+    const prevBtn = lb.querySelector("#xfbLbPrev");
+    const nextBtn = lb.querySelector("#xfbLbNext");
+
+    function render() {
+      const item = allMedia[currentIdx];
+      imgEl.src = item.url;
+      origEl.href = item.url;
+      counterEl.textContent = `Image ${currentIdx + 1} of ${allMedia.length} · Post ${item.postNum}/${item.totalPosts}`;
+      const showNav = allMedia.length > 1;
+      prevBtn.style.display = showNav ? "flex" : "none";
+      nextBtn.style.display = showNav ? "flex" : "none";
+    }
+
+    lb._nav = (delta) => {
+      currentIdx = (currentIdx + delta + allMedia.length) % allMedia.length;
+      render();
+    };
+
+    prevBtn.addEventListener("click", (e) => { e.stopPropagation(); lb._nav(-1); });
+    nextBtn.addEventListener("click", (e) => { e.stopPropagation(); lb._nav(1); });
+    lb.querySelector("#xfbLbClose").addEventListener("click", closeThreadLightbox);
+    lb.addEventListener("click", (e) => {
+      if (e.target === lb || e.target.classList.contains("xfb-lb-stage")) {
+        closeThreadLightbox();
+      }
+    });
+
+    render();
+    document.body.appendChild(lb);
+    activeThreadLightbox = lb;
+  }
+
   // Close popover when clicking outside
   document.addEventListener("click", (e) => {
     if (activePopover && !activePopover.contains(e.target) && !e.target.closest(".xfb-badge-group")) {
@@ -923,8 +1452,14 @@
   });
 
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && activePopover) {
-      closeHoverCard();
+    if (activeThreadLightbox) {
+      if (e.key === "Escape") { closeThreadLightbox(); return; }
+      if (e.key === "ArrowLeft") { activeThreadLightbox._nav(-1); return; }
+      if (e.key === "ArrowRight") { activeThreadLightbox._nav(1); return; }
+    }
+    if (e.key === "Escape") {
+      if (activeThreadModal) closeThreadReader();
+      if (activePopover) closeHoverCard();
     }
   });
 
@@ -1116,7 +1651,7 @@
     entry.overlay.classList.add('xvs-visible');
     clearTimeout(entry.hideTimeout);
     entry.hideTimeout = setTimeout(() => {
-      if (!entry.isHovered) {
+      if (!entry.isHovered && !entry.panel.classList.contains('xvs-hover-open')) {
         entry.overlay.classList.remove('xvs-visible');
         entry.overlay.classList.add('xvs-autohide');
       }
@@ -1126,7 +1661,7 @@
   function xvsCreateOverlay(video) {
     const targetSpeed = settings.videoPreferredSpeed || 1;
     const overlay = document.createElement('div');
-    overlay.className = `xvs-overlay ${settings.videoAutoHide ? 'xvs-autohide' : 'xvs-visible'}`;
+    overlay.className = 'xvs-overlay xvs-visible';
 
     const panel = document.createElement('div');
     panel.className = `xvs-panel xvs-pos-${settings.videoPosition || 'top-right'} ${settings.videoUiMode === 'compact' ? 'xvs-compact' : ''}`;
@@ -1139,7 +1674,17 @@
     pillBadge.innerHTML = `<svg viewBox="0 0 24 24"><path d="M13 2L3 14h8l-2 8 10-12h-8l2-8z"/></svg><span class="xvs-pill-text">${xvsFormatLabel(targetSpeed)}</span>`;
     panel.appendChild(pillBadge);
     const pillText = pillBadge.querySelector('.xvs-pill-text');
-    pillBadge.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); panel.classList.toggle('xvs-expanded'); });
+    pillBadge.addEventListener('click', e => {
+      e.preventDefault();
+      e.stopPropagation();
+      clearTimeout(entry.collapseTimeout);
+      const isExpanded = panel.classList.toggle('xvs-expanded');
+      if (isExpanded) {
+        panel.classList.add('xvs-hover-open');
+      } else {
+        panel.classList.remove('xvs-hover-open');
+      }
+    });
 
     // Controls tray
     const controlsTray = document.createElement('div');
@@ -1257,10 +1802,22 @@
       currentSpeed: targetSpeed,
       userChosenSpeed: undefined,
       inView: false, isHovered: false,
-      hideTimeout: null, applyingSpeed: false,
+      hideTimeout: null, collapseTimeout: null, applyingSpeed: false,
     };
 
     xvsRenderPresets(video, entry);
+
+    // Keep controls tray open while hovering and for 1 second after cursor leaves
+    panel.addEventListener('mouseenter', () => {
+      clearTimeout(entry.collapseTimeout);
+      panel.classList.add('xvs-hover-open');
+    });
+    panel.addEventListener('mouseleave', () => {
+      clearTimeout(entry.collapseTimeout);
+      entry.collapseTimeout = setTimeout(() => {
+        panel.classList.remove('xvs-hover-open', 'xvs-expanded');
+      }, 1000);
+    });
 
     overlay.addEventListener('mouseenter', () => { entry.isHovered = true; xvsTriggerAutoHide(entry); });
     overlay.addEventListener('mouseleave', () => { entry.isHovered = false; xvsTriggerAutoHide(entry); });
@@ -1276,53 +1833,22 @@
     return entry;
   }
 
-  // Detect active modal / lightbox / full-format dialog on Twitter/X
-  function xvsGetActiveModal() {
+  // Detect active modal / lightbox / full-format video viewer on Twitter/X
+  function xvsGetActiveVideoModal() {
     const layers = document.getElementById('layers');
     if (layers) {
-      const modal = layers.querySelector('[role="dialog"], [aria-modal="true"], [data-testid="swipe-to-dismiss"], [data-testid="sheetDialog"]');
-      if (modal && modal.offsetWidth > 0 && modal.offsetHeight > 0) {
-        return modal;
+      const dialogs = layers.querySelectorAll('[role="dialog"], [aria-modal="true"], [data-testid="swipe-to-dismiss"], [data-testid="sheetDialog"]');
+      for (const d of dialogs) {
+        if (d.querySelector('video') && d.offsetWidth > 0 && d.offsetHeight > 0) {
+          return d;
+        }
+      }
+      const directVideo = layers.querySelector('video');
+      if (directVideo && directVideo.offsetWidth > 100 && directVideo.offsetHeight > 100) {
+        return directVideo.closest('[role="dialog"], [aria-modal="true"], [data-testid="swipe-to-dismiss"]') || layers;
       }
     }
-    const genericModal = document.querySelector('div[aria-modal="true"][role="dialog"]');
-    if (genericModal && genericModal.offsetWidth > 0 && genericModal.offsetHeight > 0) {
-      return genericModal;
-    }
     return null;
-  }
-
-  // Check if a video is occluded by another element (e.g. modal, drawer, sticky header)
-  function xvsIsElementOccluded(video, rect) {
-    try {
-      const visibleTop = Math.max(0, rect.top);
-      const visibleBottom = Math.min(window.innerHeight, rect.bottom);
-      const visibleLeft = Math.max(0, rect.left);
-      const visibleRight = Math.min(window.innerWidth, rect.right);
-
-      if (visibleBottom <= visibleTop || visibleRight <= visibleLeft) return true;
-
-      const testX = (visibleLeft + visibleRight) / 2;
-      const testY = (visibleTop + visibleBottom) / 2;
-
-      const topEl = document.elementFromPoint(testX, testY);
-      if (!topEl) return false;
-
-      // If top element is our own overlay or panel, it's not occluded
-      if (topEl.closest('.xvs-overlay')) return false;
-
-      // If top element is the video or inside the video
-      if (topEl === video || video.contains(topEl)) return false;
-
-      // If top element belongs to the same video player or tweet container
-      const player = video.closest('[data-testid="videoPlayer"], [data-testid="videoComponent"], [data-testid="tweetPhoto"], article');
-      if (player && (player === topEl || player.contains(topEl))) return false;
-
-      // Otherwise, the element is occluded by a layer/modal on top of it
-      return true;
-    } catch (e) {
-      return false;
-    }
   }
 
   function xvsPositionOverlay(video, entry) {
@@ -1351,11 +1877,26 @@
     }
 
     // 2. Modal / Lightbox / Full-format view handling
-    const activeModal = xvsGetActiveModal();
-    if (activeModal) {
-      const isInsideModal = activeModal.contains(video);
+    const activeVideoModal = xvsGetActiveVideoModal();
+    if (activeVideoModal) {
+      const isInsideModal = activeVideoModal.contains(video);
       if (!isInsideModal) {
-        // A modal / full-format viewer is open, and this video is in the background: hide overlay!
+        // A full-format video modal is open, and this video is in the background feed: hide overlay!
+        entry.overlay.style.display = 'none';
+        return;
+      }
+    }
+
+    // Also check if any other video is currently expanded across the viewport in full format
+    const isAnyFullFormat = Array.from(xvsTracked.keys()).some(otherV => {
+      if (otherV === video || !otherV.isConnected) return false;
+      const oRect = otherV.getBoundingClientRect();
+      return oRect.width >= window.innerWidth * 0.75 && oRect.height >= window.innerHeight * 0.7;
+    });
+    if (isAnyFullFormat) {
+      const myRect = video.getBoundingClientRect();
+      const isThisFullFormat = myRect.width >= window.innerWidth * 0.75 && myRect.height >= window.innerHeight * 0.7;
+      if (!isThisFullFormat) {
         entry.overlay.style.display = 'none';
         return;
       }
@@ -1381,13 +1922,7 @@
       return;
     }
 
-    // 4. Occlusion test
-    if (xvsIsElementOccluded(video, rect)) {
-      entry.overlay.style.display = 'none';
-      return;
-    }
-
-    // 5. Normal positioning on document.body using viewport coordinates
+    // 4. Normal positioning on document.body using viewport coordinates
     entry.overlay.style.cssText = `display:block;top:${rect.top}px;left:${rect.left}px;width:${rect.width}px;height:${rect.height}px;`;
   }
 
@@ -1415,7 +1950,13 @@
   function xvsCleanUp(video) {
     const entry = xvsTracked.get(video);
     if (!entry) return;
-    try { xvsIntersectionObs.unobserve(video); xvsResizeObs?.unobserve(video); clearTimeout(entry.hideTimeout); entry.overlay.remove(); } catch (e) {}
+    try {
+      xvsIntersectionObs.unobserve(video);
+      xvsResizeObs?.unobserve(video);
+      clearTimeout(entry.hideTimeout);
+      clearTimeout(entry.collapseTimeout);
+      entry.overlay.remove();
+    } catch (e) {}
     xvsTracked.delete(video);
   }
 
@@ -1427,6 +1968,8 @@
 
     const entry = xvsCreateOverlay(video);
     xvsTracked.set(video, entry);
+    // Initialize inView based on current position
+    entry.inView = (rect.bottom > 0 && rect.top < window.innerHeight && rect.right > 0 && rect.left < window.innerWidth);
     xvsIntersectionObs.observe(video);
     xvsResizeObs?.observe(video);
 
@@ -1455,6 +1998,11 @@
       if ((settings.videoAudioBoost || 100) > 100) xvsApplyAudioBoost(video, settings.videoAudioBoost);
     }
     xvsPositionOverlay(video, entry);
+
+    // If auto-hide is enabled, show initially then fade out after timeout
+    if (settings.videoAutoHide) {
+      xvsTriggerAutoHide(entry);
+    }
   }
 
   function xvsScanForVideos(root = document) {
@@ -1464,6 +2012,7 @@
 
   function xvsUpdateAllFromSettings() {
     xvsTracked.forEach((entry, video) => {
+      clearTimeout(entry.collapseTimeout);
       entry.panel.className = `xvs-panel xvs-pos-${settings.videoPosition || 'top-right'} ${settings.videoUiMode === 'compact' ? 'xvs-compact' : ''}`;
       if (settings.videoAutoHide) {
         entry.overlay.classList.add('xvs-autohide');

@@ -1,4 +1,4 @@
-// X Follower Tracker & Enhancer - Popup Controller v2.0.4
+// X Follower Tracker & Enhancer - Popup Controller v3.0.0
 
 const DEFAULTS = {
   autoExpandShowMore: true,
@@ -10,6 +10,17 @@ const DEFAULTS = {
   minFollowerThreshold: 50,
   dimOpacity: 25,
   undimOnHover: false,
+  // Smart Feed Filtering & Thread Unroller (v3.0.0)
+  filterAction: 'dim',
+  highlightVipTags: true,
+  dimSpamTags: true,
+  hidePromotedPosts: false,
+  dimLowRatio: false,
+  minRatioThreshold: 0.2,
+  dimBlueCheckLowFollowers: false,
+  dimNewAccounts: false,
+  mutedKeywords: '',
+  threadUnrollerEnabled: true,
   // Video Speed Controller
   videoSpeedEnabled: true,
   videoPreferredSpeed: 1,
@@ -29,12 +40,24 @@ const followerBadgeToggle = document.getElementById("showFollowerBadge");
 const ratioToggle = document.getElementById("showRatio");
 const newAccountToggle = document.getElementById("showNewAccountWarning");
 const crmTagsToggle = document.getElementById("showCrmTags");
+const threadUnrollerToggle = document.getElementById("threadUnrollerEnabled");
 const dimLowToggle = document.getElementById("dimLowFollowers");
 const thresholdInput = document.getElementById("minFollowerThreshold");
 const dimOpacityInput = document.getElementById("dimOpacity");
 const dimOpacityVal = document.getElementById("dimOpacityVal");
 const undimOnHoverToggle = document.getElementById("undimOnHover");
 const dimmerSubcontrols = document.getElementById("dimmerSubcontrols");
+
+// DOM Elements - Smart Feed Filters
+const filterActionSelect = document.getElementById("filterAction");
+const highlightVipToggle = document.getElementById("highlightVipTags");
+const dimSpamToggle = document.getElementById("dimSpamTags");
+const hidePromotedToggle = document.getElementById("hidePromotedPosts");
+const dimBlueCheckToggle = document.getElementById("dimBlueCheckLowFollowers");
+const dimNewAccountsToggle = document.getElementById("dimNewAccounts");
+const dimLowRatioToggle = document.getElementById("dimLowRatio");
+const minRatioInput = document.getElementById("minRatioThreshold");
+const mutedKeywordsInput = document.getElementById("mutedKeywords");
 
 // DOM Elements - Tabs
 const tabButtons = document.querySelectorAll(".tab-btn");
@@ -138,6 +161,18 @@ async function loadSettings() {
       queryIdDisplay.textContent = "G3KGOASz96M... (Default)";
     }
 
+    // Thread Unroller & Smart Feed Filters
+    if (threadUnrollerToggle) threadUnrollerToggle.checked = stored.threadUnrollerEnabled !== undefined ? stored.threadUnrollerEnabled : DEFAULTS.threadUnrollerEnabled;
+    if (filterActionSelect) filterActionSelect.value = stored.filterAction || DEFAULTS.filterAction;
+    if (highlightVipToggle) highlightVipToggle.checked = stored.highlightVipTags !== undefined ? stored.highlightVipTags : DEFAULTS.highlightVipTags;
+    if (dimSpamToggle) dimSpamToggle.checked = stored.dimSpamTags !== undefined ? stored.dimSpamTags : DEFAULTS.dimSpamTags;
+    if (hidePromotedToggle) hidePromotedToggle.checked = stored.hidePromotedPosts !== undefined ? stored.hidePromotedPosts : DEFAULTS.hidePromotedPosts;
+    if (dimBlueCheckToggle) dimBlueCheckToggle.checked = stored.dimBlueCheckLowFollowers !== undefined ? stored.dimBlueCheckLowFollowers : DEFAULTS.dimBlueCheckLowFollowers;
+    if (dimNewAccountsToggle) dimNewAccountsToggle.checked = stored.dimNewAccounts !== undefined ? stored.dimNewAccounts : DEFAULTS.dimNewAccounts;
+    if (dimLowRatioToggle) dimLowRatioToggle.checked = stored.dimLowRatio !== undefined ? stored.dimLowRatio : DEFAULTS.dimLowRatio;
+    if (minRatioInput) minRatioInput.value = stored.minRatioThreshold !== undefined ? stored.minRatioThreshold : DEFAULTS.minRatioThreshold;
+    if (mutedKeywordsInput) mutedKeywordsInput.value = stored.mutedKeywords !== undefined ? stored.mutedKeywords : DEFAULTS.mutedKeywords;
+
     // Video Speed Settings
     if (videoSpeedEnabledToggle) videoSpeedEnabledToggle.checked = stored.videoSpeedEnabled !== undefined ? stored.videoSpeedEnabled : DEFAULTS.videoSpeedEnabled;
     if (videoPresetsInput) {
@@ -186,6 +221,49 @@ dimOpacityInput.addEventListener("input", () => {
 undimOnHoverToggle.addEventListener("change", () => {
   chrome.storage.local.set({ undimOnHover: undimOnHoverToggle.checked });
 });
+
+if (threadUnrollerToggle) {
+  threadUnrollerToggle.addEventListener("change", () => chrome.storage.local.set({ threadUnrollerEnabled: threadUnrollerToggle.checked }));
+}
+
+// --- Smart Feed Filter Event Listeners ---
+if (filterActionSelect) {
+  filterActionSelect.addEventListener("change", () => chrome.storage.local.set({ filterAction: filterActionSelect.value }));
+}
+if (highlightVipToggle) {
+  highlightVipToggle.addEventListener("change", () => chrome.storage.local.set({ highlightVipTags: highlightVipToggle.checked }));
+}
+if (dimSpamToggle) {
+  dimSpamToggle.addEventListener("change", () => chrome.storage.local.set({ dimSpamTags: dimSpamToggle.checked }));
+}
+if (hidePromotedToggle) {
+  hidePromotedToggle.addEventListener("change", () => chrome.storage.local.set({ hidePromotedPosts: hidePromotedToggle.checked }));
+}
+if (dimBlueCheckToggle) {
+  dimBlueCheckToggle.addEventListener("change", () => chrome.storage.local.set({ dimBlueCheckLowFollowers: dimBlueCheckToggle.checked }));
+}
+if (dimNewAccountsToggle) {
+  dimNewAccountsToggle.addEventListener("change", () => chrome.storage.local.set({ dimNewAccounts: dimNewAccountsToggle.checked }));
+}
+if (dimLowRatioToggle) {
+  dimLowRatioToggle.addEventListener("change", () => chrome.storage.local.set({ dimLowRatio: dimLowRatioToggle.checked }));
+}
+if (minRatioInput) {
+  minRatioInput.addEventListener("change", () => {
+    const val = Math.max(0.05, parseFloat(minRatioInput.value) || 0.2);
+    minRatioInput.value = val;
+    chrome.storage.local.set({ minRatioThreshold: val });
+  });
+}
+if (mutedKeywordsInput) {
+  let muteSaveTimer = null;
+  mutedKeywordsInput.addEventListener("input", () => {
+    clearTimeout(muteSaveTimer);
+    muteSaveTimer = setTimeout(() => {
+      chrome.storage.local.set({ mutedKeywords: mutedKeywordsInput.value });
+    }, 300);
+  });
+}
 
 // --- Video Speed Event Listeners ---
 if (videoSpeedEnabledToggle) {

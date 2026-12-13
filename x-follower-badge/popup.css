@@ -1,4 +1,4 @@
-/* X Follower Tracker & Enhancer - Popup Stylesheet v2.0.0 */
+/* X Follower Tracker & Enhancer - Popup Stylesheet v3.0.0 */
 
 * {
   box-sizing: border-box;
@@ -10,8 +10,8 @@ body {
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   background-color: #0b0e14;
   color: #e6edf3;
-  width: 380px;
-  min-height: 480px;
+  width: 420px;
+  min-height: 490px;
   user-select: none;
 }
 

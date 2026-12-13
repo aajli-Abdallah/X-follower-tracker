@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>X Follower Tracker & Enhancer v2.0.4</title>
+  <title>X Follower Tracker & Enhancer v3.0.0</title>
   <link rel="stylesheet" href="popup.css">
 </head>
 <body>
@@ -16,7 +16,7 @@
         </div>
         <div class="title-wrap">
           <h1 class="title">X Tracker</h1>
-          <span class="version-tag">v2.0.4</span>
+          <span class="version-tag">v3.0.0</span>
         </div>
       </div>
       <div class="header-status">
@@ -30,11 +30,14 @@
       <button class="tab-btn active" data-tab="settings">
         <span class="tab-icon">⚙️</span> Settings
       </button>
+      <button class="tab-btn" data-tab="filters">
+        <span class="tab-icon">🛡️</span> Filters
+      </button>
       <button class="tab-btn" data-tab="video">
         <span class="tab-icon">▶️</span> Video
       </button>
       <button class="tab-btn" data-tab="crm">
-        <span class="tab-icon">🏷️</span> CRM & Notes <span class="tab-badge" id="crmCountBadge">0</span>
+        <span class="tab-icon">🏷️</span> CRM <span class="tab-badge" id="crmCountBadge">0</span>
       </button>
       <button class="tab-btn" data-tab="engine">
         <span class="tab-icon">⚡</span> Engine
@@ -104,6 +107,18 @@
           </label>
         </div>
 
+        <!-- Toggle: Thread Unroller & Reader Mode -->
+        <div class="setting-item">
+          <div class="setting-info">
+            <label for="threadUnrollerEnabled" class="setting-label">Thread Unroller & Reader</label>
+            <p class="setting-desc">Adds a 🧵 Read Thread button on threads for distraction-free reading & Markdown export.</p>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="threadUnrollerEnabled">
+            <span class="slider"></span>
+          </label>
+        </div>
+
         <!-- Dim Low-Follower Accounts -->
         <div class="setting-item setting-item--stacked">
           <div class="setting-row">
@@ -143,7 +158,129 @@
       </div>
     </main>
 
-    <!-- Tab 2: Video Speed Controller -->
+    <!-- Tab 2: Smart Feed Filters -->
+    <main class="tab-pane" id="pane-filters">
+      <div class="settings-list">
+
+        <!-- Filter Action Mode -->
+        <div class="setting-item setting-item--stacked">
+          <div class="setting-row">
+            <div class="setting-info">
+              <label class="setting-label">Filtered Post Action</label>
+              <p class="setting-desc">How matched spam, low-quality, or muted posts are handled.</p>
+            </div>
+          </div>
+          <div class="dimmer-subcontrols" style="display:block;">
+            <div class="threshold-row">
+              <select id="filterAction" style="background:#1a1a2e;color:#e7e9ea;border:1px solid rgba(255,255,255,0.15);border-radius:8px;padding:5px 10px;font-size:12px;width:100%;">
+                <option value="dim">Dim opacity (uses Dimmer slider)</option>
+                <option value="collapse">Collapse to 1-line reveal bar</option>
+                <option value="hide">Hide completely</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Highlight VIP Tags -->
+        <div class="setting-item">
+          <div class="setting-info">
+            <label for="highlightVipTags" class="setting-label">Highlight Key CRM Accounts</label>
+            <p class="setting-desc">Accents posts from [VIP], [Founder], [VC], and [Dev] tagged accounts.</p>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="highlightVipTags">
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <!-- Auto-Filter Spam Tags -->
+        <div class="setting-item">
+          <div class="setting-info">
+            <label for="dimSpamTags" class="setting-label">Auto-Filter [Spam] / [Bot] Tags</label>
+            <p class="setting-desc">Automatically filters accounts you tagged with Spam, Bot, or Mute.</p>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="dimSpamTags">
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <!-- Hide Promoted Posts -->
+        <div class="setting-item">
+          <div class="setting-info">
+            <label for="hidePromotedPosts" class="setting-label">Hide Promoted / Ad Posts</label>
+            <p class="setting-desc">Removes native promoted/sponsored posts from your feed.</p>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="hidePromotedPosts">
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <!-- Low-Follower Blue-Checks -->
+        <div class="setting-item">
+          <div class="setting-info">
+            <label for="dimBlueCheckLowFollowers" class="setting-label">Filter Low-Follower Blue-Checks</label>
+            <p class="setting-desc">Filters verified accounts under your follower threshold (reply-guy shield).</p>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="dimBlueCheckLowFollowers">
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <!-- New Accounts Filter -->
+        <div class="setting-item">
+          <div class="setting-info">
+            <label for="dimNewAccounts" class="setting-label">Filter New Accounts (&lt;30d)</label>
+            <p class="setting-desc">Automatically filters 🐣 New burner accounts created in the last 30 days.</p>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="dimNewAccounts">
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <!-- Low Ratio Filter -->
+        <div class="setting-item setting-item--stacked">
+          <div class="setting-row">
+            <div class="setting-info">
+              <label for="dimLowRatio" class="setting-label">Filter Low-Ratio Accounts</label>
+              <p class="setting-desc">Filters accounts following &gt;50 users with a low follower/following ratio.</p>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="dimLowRatio">
+              <span class="slider"></span>
+            </label>
+          </div>
+          <div class="dimmer-subcontrols" style="display:block;">
+            <div class="threshold-row">
+              <span class="threshold-label">Minimum ratio:</span>
+              <div class="threshold-input-wrap">
+                <input type="number" id="minRatioThreshold" min="0.05" max="5" step="0.05" value="0.2">
+                <span class="threshold-unit">x</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Muted Keywords / Regex -->
+        <div class="setting-item setting-item--stacked">
+          <div class="setting-row">
+            <div class="setting-info">
+              <label for="mutedKeywords" class="setting-label">Muted Keywords &amp; Regex</label>
+              <p class="setting-desc">Comma or line-separated words or <code>/regex/i</code> patterns.</p>
+            </div>
+          </div>
+          <div class="dimmer-subcontrols" style="display:block;">
+            <textarea id="mutedKeywords" rows="3" placeholder="airdrop, giveaway, /gm\s+fam/i" style="width:100%;background:#1a1a2e;color:#e7e9ea;border:1px solid rgba(255,255,255,0.15);border-radius:8px;padding:6px 10px;font-size:12px;font-family:inherit;resize:vertical;"></textarea>
+          </div>
+        </div>
+
+      </div>
+    </main>
+
+    <!-- Tab 3: Video Speed Controller -->
     <main class="tab-pane" id="pane-video">
       <div class="settings-list">
 

@@ -1,4 +1,4 @@
-/* X Follower Tracker & Enhancer - v2.0.4 Stylesheet */
+/* X Follower Tracker & Enhancer - v3.0.0 Stylesheet */
 
 /* --- Follower Badges & Quality Indicators --- */
 .xfb-badge-group {
@@ -170,6 +170,51 @@ html.xfb-undim-on-hover article:has(.xfb-badge-group[data-dimmed="true"]):hover,
 html.xfb-undim-on-hover article[data-xfb-dimmed="true"]:hover,
 html.xfb-undim-on-hover article.xfb-dimmed-tweet:hover {
   opacity: 1 !important;
+}
+
+/* --- Smart Feed Filtering: Hide, Collapse & VIP Highlight (v3.0.0) --- */
+article:has(.xfb-badge-group[data-hidden="true"]),
+article[data-xfb-hidden="true"] {
+  display: none !important;
+}
+
+article[data-xfb-collapsed="true"] > :not(.xfb-collapse-bar) {
+  display: none !important;
+}
+
+.xfb-collapse-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 12px;
+  margin: 4px 12px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px dashed rgba(255, 255, 255, 0.12);
+  color: #71767b;
+  font-size: 11px;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
+
+.xfb-collapse-reveal-btn {
+  background: rgba(29, 155, 240, 0.14);
+  color: #1d9bf0;
+  border: 1px solid rgba(29, 155, 240, 0.35);
+  border-radius: 9999px;
+  padding: 2px 10px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.xfb-collapse-reveal-btn:hover {
+  background: rgba(29, 155, 240, 0.28);
+}
+
+article:has(.xfb-badge-group[data-highlight="true"]),
+article[data-xfb-highlight="true"] {
+  box-shadow: inset 3px 0 0 #eab308 !important;
+  background: rgba(234, 179, 8, 0.04) !important;
 }
 
 
@@ -449,6 +494,399 @@ html.xfb-hide-tags .xfb-tag-pill {
   display: none !important;
 }
 
+html.xfb-hide-thread-btn .xfb-thread-btn {
+  display: none !important;
+}
+
+/* ============================================================ */
+/* --- Thread Unroller & Reader Mode (v3.0.0) --- */
+/* ============================================================ */
+
+.xfb-thread-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 8px;
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 600;
+  border-radius: 9999px;
+  background: rgba(29, 155, 240, 0.14);
+  color: #1d9bf0;
+  border: 1px solid rgba(29, 155, 240, 0.35);
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.1s ease;
+}
+
+.xfb-thread-btn:hover {
+  background: rgba(29, 155, 240, 0.28);
+  color: #ffffff;
+}
+
+.xfb-thread-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483645;
+  background: rgba(0, 0, 0, 0.72);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  animation: xfbFadeIn 0.15s ease;
+}
+
+.xfb-thread-modal {
+  width: 100%;
+  max-width: 680px;
+  max-height: 86vh;
+  background: #0f141c;
+  border: 1px solid #2f3336;
+  border-radius: 16px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.8);
+  color: #e7e9ea;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.xfb-thread-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+  border-bottom: 1px solid #222831;
+  background: #131924;
+  flex-wrap: wrap;
+}
+
+.xfb-thread-author {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.xfb-thread-avatar {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 1px solid #2f3336;
+}
+
+.xfb-thread-name {
+  font-size: 14px;
+  font-weight: 700;
+  color: #f7f9f9;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.xfb-thread-meta {
+  font-size: 12px;
+  color: #71767b;
+}
+
+.xfb-thread-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.xfb-thread-action-btn {
+  background: rgba(255, 255, 255, 0.08);
+  color: #e7e9ea;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 8px;
+  padding: 5px 10px;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.xfb-thread-action-btn:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.xfb-thread-action-btn--primary {
+  background: #1d9bf0;
+  border-color: #1d9bf0;
+  color: #ffffff;
+}
+
+.xfb-thread-action-btn--primary:hover {
+  background: #1a8cd8;
+}
+
+.xfb-thread-close {
+  background: transparent;
+  border: none;
+  color: #8b98a5;
+  font-size: 16px;
+  cursor: pointer;
+  padding: 4px 8px;
+  border-radius: 6px;
+}
+
+.xfb-thread-close:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+}
+
+.xfb-thread-body {
+  padding: 20px 24px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  line-height: 1.62;
+}
+
+.xfb-thread-post {
+  padding-bottom: 22px;
+  border-bottom: 1px solid #1e2530;
+}
+
+.xfb-thread-post:last-child {
+  border-bottom: none;
+  padding-bottom: 4px;
+}
+
+.xfb-thread-post-num {
+  font-size: 11px;
+  font-weight: 700;
+  color: #1d9bf0;
+  margin-bottom: 8px;
+}
+
+.xfb-thread-post-num span {
+  color: #71767b;
+  font-weight: 400;
+}
+
+.xfb-thread-post-text {
+  color: #e7e9ea;
+  word-break: break-word;
+}
+
+.xfb-thread-post-text a {
+  color: #1d9bf0;
+  text-decoration: none;
+}
+
+.xfb-thread-post-text a:hover {
+  text-decoration: underline;
+}
+
+/* Adaptive Smart Media Grid */
+.xfb-thread-media-grid {
+  display: grid;
+  gap: 14px;
+  margin-top: 14px;
+}
+
+.xfb-thread-media-grid[data-count="1"] {
+  grid-template-columns: 1fr;
+}
+
+.xfb-thread-media-grid[data-count="2"],
+.xfb-thread-media-grid[data-count="4"] {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+.xfb-thread-media-grid[data-count="3"] {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+.xfb-thread-media-grid[data-count="3"] .xfb-thread-media-card:first-child {
+  grid-column: 1 / -1;
+}
+
+.xfb-thread-media-card {
+  position: relative;
+  background: #0a0d12;
+  border: 1px solid #262d38;
+  border-radius: 12px;
+  overflow: hidden;
+  cursor: zoom-in;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: border-color 0.15s ease, transform 0.15s ease;
+}
+
+.xfb-thread-media-card:hover {
+  border-color: #1d9bf0;
+}
+
+.xfb-thread-media-grid[data-count="1"] .xfb-thread-media {
+  width: 100%;
+  max-height: 460px;
+  object-fit: contain;
+}
+
+.xfb-thread-media-grid:not([data-count="1"]) .xfb-thread-media {
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+}
+
+.xfb-thread-media-grid[data-count="3"] .xfb-thread-media-card:first-child .xfb-thread-media {
+  aspect-ratio: 16 / 9;
+  max-height: 360px;
+}
+
+.xfb-thread-media {
+  display: block;
+}
+
+.xfb-thread-media-zoom {
+  position: absolute;
+  bottom: 8px;
+  right: 8px;
+  background: rgba(15, 20, 28, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 9999px;
+  padding: 4px 8px;
+  font-size: 11px;
+  color: #e7e9ea;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+  pointer-events: none;
+}
+
+.xfb-thread-media-card:hover .xfb-thread-media-zoom {
+  opacity: 1;
+}
+
+/* Full-Resolution Thread Lightbox */
+.xfb-thread-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483647;
+  background: rgba(5, 8, 12, 0.94);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  display: flex;
+  flex-direction: column;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  animation: xfbFadeIn 0.14s ease;
+}
+
+.xfb-lb-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 20px;
+  color: #e7e9ea;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.xfb-lb-counter {
+  color: #8b98a5;
+}
+
+.xfb-lb-top-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.xfb-lb-open-orig {
+  color: #1d9bf0;
+  text-decoration: none;
+  font-size: 12px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: rgba(29, 155, 240, 0.12);
+  border: 1px solid rgba(29, 155, 240, 0.3);
+}
+
+.xfb-lb-open-orig:hover {
+  background: rgba(29, 155, 240, 0.25);
+}
+
+.xfb-lb-close {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  color: #ffffff;
+  font-size: 15px;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.xfb-lb-close:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.xfb-lb-stage {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  padding: 12px 64px 24px;
+  overflow: hidden;
+}
+
+.xfb-lb-img {
+  max-width: 100%;
+  max-height: 100%;
+  border-radius: 10px;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.85);
+  object-fit: contain;
+}
+
+.xfb-lb-nav {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+  font-size: 26px;
+  line-height: 1;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.xfb-lb-nav:hover {
+  background: rgba(29, 155, 240, 0.45);
+}
+
+.xfb-lb-prev { left: 16px; }
+.xfb-lb-next { right: 16px; }
+
+.xfb-thread-empty {
+  text-align: center;
+  color: #71767b;
+  padding: 32px 12px;
+  font-size: 13px;
+}
+
+.xfb-thread-footer {
+  padding: 6px 18px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #00ba7c;
+  min-height: 24px;
+  background: #0b0e14;
+  border-top: 1px solid #1e2530;
+}
+
 /* ============================================================ */
 /* --- X Video Speed Controller Overlay (v2.0.4) --- */
 /* ============================================================ */
@@ -588,13 +1026,15 @@ html.xfb-hide-tags .xfb-tag-pill {
   gap: 3px;
 }
 
-/* Show controls on hover OR when explicitly expanded via click */
+/* Show controls on hover OR when explicitly expanded via click / timed hover */
 .xvs-panel.xvs-compact:hover .xvs-controls-tray,
+.xvs-panel.xvs-compact.xvs-hover-open .xvs-controls-tray,
 .xvs-panel.xvs-compact.xvs-expanded .xvs-controls-tray {
   display: flex;
 }
 
 .xvs-panel.xvs-compact:hover .xvs-pill-badge,
+.xvs-panel.xvs-compact.xvs-hover-open .xvs-pill-badge,
 .xvs-panel.xvs-compact.xvs-expanded .xvs-pill-badge {
   display: none;
 }

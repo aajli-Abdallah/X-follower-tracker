@@ -1,156 +1,125 @@
-# X Follower Tracker & Enhancer (Chrome Extension) 👥⚡
+# X Follower Tracker & Enhancer
 
-[![Manifest V3](https://img.shields.io/badge/Manifest-V3-brightgreen.svg)](x-follower-badge/manifest.json)
-[![Version](https://img.shields.io/badge/version-2.0.4-blue.svg)](x-follower-badge/manifest.json)
-[![Chrome Web Store](https://img.shields.io/badge/Chrome_Web_Store-Available-blue?logo=googlechrome)](https://chromewebstore.google.com/detail/x-follower-badge/ndhpilocfkkgojkbamejgngmmnfaljin)
-[![Browser Support](https://img.shields.io/badge/browsers-Chrome%20%7C%20Brave%20%7C%20Edge-orange.svg)](#installation)
-[![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+<p align="center">
+  <strong>Manifest V3 Chrome & Edge extension for X (Twitter) with 0ms follower badges, inline CRM tagging, smart anti-spam filters, thread unroller, and video speed tools.</strong>
+</p>
 
-A high-performance Chromium browser extension (Manifest V3) that enriches your X (Twitter) experience with **0ms instant follower badges**, **quality & trust signals**, **custom user tags & private notes (CRM-Lite)**, **feed dimming**, and **automatic "Show more" expansion**.
-
-Available on the [Chrome Web Store](https://chromewebstore.google.com/detail/x-follower-badge/ndhpilocfkkgojkbamejgngmmnfaljin).
-
----
-
-## ✨ Features (v2.0.0)
-
-### ⚡ 1. Zero-Network Request Interceptor (0ms Latency)
-- Injects directly into the page context (`MAIN` world) to passively extract author metadata from X's native GraphQL timeline responses (`HomeTimeline`, `TweetDetail`, `UserTweets`).
-- **Zero extra network requests** and **zero rate limits**.
-- **Immune to stale Query IDs**: Auto-detects live GraphQL query IDs directly from browser traffic.
-- Fallback queued fetcher retained for SSR or edge-case cached tweets.
-
-### 🏷️ 2. Custom User Tags & Private Notes (CRM-Lite)
-- **Tag Any Account**: Tag users directly from your timeline with preset chips (`[Founder]`, `[VC]`, `[Dev]`, `[Recruiter]`, `[VIP]`, `[Spam]`) or custom tags.
-- **Private Notes**: Jot down quick local notes for any user (e.g., *"Met at SF AI meetup", "Senior Rust dev"*).
-- **Timeline Presence**: Tags appear as sleek colored pills right beside follower badges.
-- **Popup CRM Directory**: Search, edit, and delete tagged users in one place.
-- **1-Click Export**: Export your CRM directory anytime to **CSV** or **JSON**.
-
-### 🛡️ 3. Trust & Quality Signals
-- **Follower-to-Following Ratio**: Instant ratio indicator (e.g., `🎯 14.5x`) to differentiate authentic creators from follow-for-follow bots.
-- **New Account Alert**: Highlights accounts created within the last 30 days (`🐣 New`) to flag burner spam.
-
-### 📇 4. Interactive Rich Hover Card
-- Click on any follower badge to open an inline profile card:
-  - Total followers, following, and ratio
-  - Account join date & age (e.g. *Joined Jul 2021 · 5y ago*)
-  - Manage active tags with 1-click removal
-  - Quick-preset tagging buttons & custom tag input
-  - Auto-saving private notes textarea
-
-### 🔍 5. Feed Filtering & Low-Follower Dimmer
-- Dim or de-emphasize low-follower accounts (e.g., < 50 followers) with an adjustable threshold in settings.
-- Restores full opacity on hover so you never miss context (configurable).
-
-### 📖 6. Auto-Expand "Show more"
-- Automatically unfolds long posts across your timeline so you never have to click "Show more" again.
-
-### 🎬 7. Video Speed Controller & Power Tools (v2.0.3)
-- Floating on-video overlay with speed controls (**0.25x – 4.0x**), presets, and `−0.1x` / `+0.1x` steppers.
-- **Quick Seek (±5s)** rewind and forward buttons.
-- **Picture-in-Picture (PiP)** and high-resolution **Frame Screenshot (PNG)** capture.
-- **Audio Volume Booster (up to 300%)** via Web Audio API.
-- **Auto-Hide** on idle to prevent obstructing subtitles.
-- Dedicated **Video** settings tab in the popup dashboard.
+<p align="center">
+  <a href="https://github.com/aajli-Abdallah/X-follower-tracker/releases/tag/v3.0.0"><img src="https://img.shields.io/badge/Release-v3.0.0-indigo.svg" alt="Version 3.0.0" /></a>
+  <img src="https://img.shields.io/badge/Platform-Chrome%20%7C%20Edge%20%7C%20Brave%20(MV3)-blue.svg" alt="Manifest V3" />
+  <img src="https://img.shields.io/badge/Store-Chrome%20Web%20Store-blueviolet.svg" alt="Chrome Web Store" />
+  <img src="https://img.shields.io/badge/Privacy-100%25%20Local%20%7C%200%20Extra%20Requests-success.svg" alt="100% Local" />
+  <img src="https://img.shields.io/badge/License-MIT%20%C2%A9%202026-amber.svg" alt="MIT License" />
+</p>
 
 ---
 
-## 🚀 Installation
-
-Works with **Google Chrome**, **Brave**, **Microsoft Edge**, and any Chromium-based browser.
-
-### Option 1: Chrome Web Store (Recommended)
-Install directly from the [Chrome Web Store](https://chromewebstore.google.com/detail/x-follower-badge/ndhpilocfkkgojkbamejgngmmnfaljin).
-
-### Option 2: Load Unpacked (Development)
-1. **Clone or download** this repository:
-   ```bash
-   git clone https://github.com/aajli-Abdallah/X-follower-tracker.git
-   ```
-2. Open your browser's extension management page:
-   - **Chrome**: `chrome://extensions`
-   - **Brave**: `brave://extensions`
-   - **Edge**: `edge://extensions`
-3. Enable **Developer mode** (toggle in the top-right corner).
-4. Click **Load unpacked**.
-5. Select the `x-follower-badge` folder inside this repository.
-6. Open [x.com](https://x.com) (ensure you are logged in) — enjoy instant follower badges, CRM tags, and rich cards!
+**X Follower Tracker & Enhancer** is a high-performance Chromium extension (Manifest V3) available on the [Chrome Web Store](https://chromewebstore.google.com/detail/x-follower-badge/ndhpilocfkkgojkbamejgngmmnfaljin). It enriches your X (Twitter) timeline with **0ms instant follower badges**, **trust & quality signals**, **inline CRM user tags & private notes**, **smart feed filtering & anti-spam shields**, a **distraction-free thread unroller**, and a **video speed power suite**—without making extra API requests or sending data off your browser.
 
 ---
 
-## 📁 Project Structure
-
-```
-├── .gitignore                  # Git ignore rules for browser extension projects
-├── README.md                   # Project documentation & release guide
-└── x-follower-badge/           # Extension root (load this directory in Chrome)
-    ├── manifest.json           # Manifest V3 configuration & MAIN world scripts
-    ├── interceptor.js          # Zero-network response sniffer (MAIN world)
-    ├── content.js              # Content script (DOM observer, badge injector, CRM & hover card)
-    ├── popup.html              # Tabbed settings & CRM directory UI
-    ├── popup.css               # Popup styling & modern dark theme
-    ├── popup.js                # Settings controller, search filter & CSV/JSON export
-    ├── styles.css              # Badge styling, tag pills, dimmer, and hover card
-    ├── icons/                  # High-resolution extension icons (16px, 48px, 128px)
-    └── README.md               # Extension-specific quick start guide
-```
+## 📖 Table of Contents
+- [Highlights & Principles](#-highlights--principles)
+- [Key Features](#-key-features)
+  - [Zero-Network Request Interceptor & Badges](#-zero-network-request-interceptor--badges)
+  - [Smart Feed Filtering & Anti-Spam Engine](#-smart-feed-filtering--anti-spam-engine)
+  - [Thread Unroller & Reader Mode](#-thread-unroller--reader-mode)
+  - [CRM-Lite Tags, Private Notes & Hover Card](#-crm-lite-tags-private-notes--hover-card)
+  - [Video Speed Controller & Power Tools](#-video-speed-controller--power-tools)
+- [Design & User Experience](#-design--user-experience)
+- [Privacy & Offline First](#-privacy--offline-first)
+- [Technical Architecture](#-technical-architecture)
+- [Documentation & Blueprint](#-documentation--blueprint)
+- [Changelog & Releases](#-changelog--releases)
+- [Roadmap](#-roadmap)
+- [Author](#-author)
 
 ---
 
-## 🏷️ Release Notes
+## 💡 Highlights & Principles
 
-### v2.0.4
-- **🎯 Full-Format & Modal Video Speed Pill Fix**:
-  - Eliminated background feed video speed pills showing up in the middle of full-format (lightbox / media viewer / dialog) videos.
-  - Added active modal detection (`#layers [role="dialog"]`) to suppress background video overlays while full-format media is open.
-  - Viewport occlusion verification (`xvsIsElementOccluded`): checks if a video is covered by another layer, drawer, or sticky header before showing controls.
-  - Native HTML5 Fullscreen support: overlays attach to `document.fullscreenElement` and hide background video overlays during fullscreen playback.
-  - SPA navigation & lifecycle hooks: listens to `popstate`, `pushState`, `replaceState`, `fullscreenchange`, and `Escape` to immediately refresh overlay visibility.
+- **Zero Extra Network Requests (0ms Latency):** Passively extracts author metadata from X's native GraphQL timeline responses (`HomeTimeline`, `TweetDetail`, `UserTweets`) and DOM React Fiber in the `MAIN` world—zero rate limits and immune to stale Query IDs.
+- **100% Local CRM & Filtering:** All custom tags, private notes, muted keywords, and filter rules stay strictly in local browser storage with 1-click CSV/JSON export.
+- **Modal & Fullscreen Aware:** Video overlays automatically hide behind lightbox dialogs and attach cleanly in native HTML5 fullscreen.
 
-### v2.0.3
-- **🎬 X Video Speed Controller**: Full video speed overlay ported and adapted from the FB Video Speed project:
-  - Compact pill badge (`⚡ 1.5x`) that expands on hover/click into full controls tray.
-  - Speed presets (0.5x, 0.75x, 1x, 1.25x, 1.5x, 2x) — fully customizable from the new **Video** popup tab.
-  - Fine `−0.1x` / `+0.1x` step buttons for granular control.
-  - **Quick Seek** ±5s jump buttons.
-  - **Picture-in-Picture** button to float any X video in a detachable mini-player.
-  - **Frame Screenshot** — download any video frame as a high-resolution PNG.
-  - **Audio Boost** up to 300% using Web Audio API GainNode (cycle via button or set in popup).
-  - **Auto-Hide** after 2s of inactivity so subtitles/captions are never obscured.
-  - **Overlay Position** chooser: top-right, top-left, bottom-right, or bottom-left.
-  - React-immune position tracking via `IntersectionObserver` + `ResizeObserver` + rAF debouncing.
-  - New **Video** tab in popup for full control over all overlay options.
+---
 
-### v2.0.2
-- **Permanent Dimmer Lock on Hover**:
-  - Fixed Twitter's React component re-renders that stripped the dimmed CSS class on mouseenter/hover.
-  - Implemented CSS `:has(.xfb-badge-group[data-dimmed="true"])` selector targeting child badge elements that React cannot wipe.
-  - Locked `:hover` opacity directly to `--xfb-dim-opacity` so low-follower posts strictly stay dimmed.
-  - Slider range now extends all the way down to `0%` for complete post hiding.
+## 🎯 Key Features
 
-### v2.0.1
-- **Enhanced Low-Follower Dimmer**:
-  - **Customizable Dimmed Opacity**: Added fine-tuned opacity slider (0% to 80%, default: 25%).
-  - **Optional Hover Restore**: Dedicated toggle for whether hovering restores 100% opacity or keeps the post dimmed.
-- **Direct React Fiber DOM Extraction**: Instant 0ms follower count pulled from React component tree for SSR feeds and initial timeline posts.
-- **Bidirectional Interceptor Handshake**: Eliminated timing gaps with in-memory buffering.
+### ⚡ Zero-Network Request Interceptor & Badges
+- **Instant Follower Badges:** Displays follower counts directly beside usernames across timelines and replies.
+- **Trust & Quality Signals:** Shows follower-to-following ratio (`🎯 14.5x`) and flags newly created accounts (<30 days, `🐣 New`).
+- **Auto-Expand "Show more":** Automatically unfolds long posts across your timeline.
 
-### v2.0.0
-- **Zero-Network Interceptor**: Extracts profile metadata from native timeline calls in 0ms without hitting rate limits.
-- **Custom User Tags & Notes (CRM-Lite)**: Full timeline tagging system with persistent local notes.
-- **Interactive Rich Hover Card**: Popover interface to view detailed metrics, manage tags, and write private notes.
-- **Trust & Quality Signals**: Added Follower/Following ratio badges and 30-day new account warnings.
-- **Low-Follower Dimmer**: Configurable threshold dimmer for low-follower/spam accounts.
-- **Popup UI Overhaul**: Tabbed layout featuring Settings, CRM Directory, and Engine Health & Cache controls.
-- **Data Export**: Export saved CRM data to CSV and JSON formats.
-- **Auto-Healing Query ID**: Auto-detects live GraphQL query IDs from web app traffic.
-- **New Modern Icon Set**: Pixel-perfect squircle icons in 16px, 48px, and 128px.
+### 🛡️ Smart Feed Filtering & Anti-Spam Engine
+- **Filter Action Modes:** Dim opacity (down to `0%` with permanent hover lock), collapse into a 1-line reveal bar (`🔇 Filtered · Show`), or hide completely.
+- **Tag-Based Rules:** Highlight `[VIP]`, `[Founder]`, `[VC]`, `[Dev]` posts with an accent bar, and auto-filter `[Spam]` / `[Bot]` accounts.
+- **Anti-Spam Shields:** Filter low-follower Blue-Check accounts, low follower/following ratio accounts, `🐣 New` accounts, and native Promoted/Ad posts.
+- **Muted Keywords & Regex:** Filter posts by comma/newline-separated words or `/regex/i` patterns.
 
-### v1.1.0
-- Added Auto-Expand "Show more" feature for long posts.
-- Added Settings popup UI with live storage sync.
-- Added multi-tier cache with 6-hour TTL.
+### 🧵 Thread Unroller & Reader Mode
+- **Read Thread Pill:** Adds a `🧵 Read Thread` pill on thread pages powered by intercepted `TweetDetail` payloads + live DOM fallback.
+- **Distraction-Free Reader Modal:** Font sizing (`A-` / `A+`), media previews, 1-click **Copy Markdown**, and **Save `.md`**.
 
-### v1.0.1
-- Initial release with author follower count badges and GraphQL fetch queue.
+### 🏷️ CRM-Lite Tags, Private Notes & Hover Card
+- **Interactive Rich Hover Card:** Click any follower badge to view join date, account age, follower/following ratio, preset tags (`[Founder]`, `[VC]`, `[Dev]`, `[Recruiter]`, `[VIP]`, `[Spam]`), custom tags, and auto-saving private notes.
+- **Popup CRM Directory:** Search, edit, delete, and export your tagged directory to **CSV** or **JSON**.
+
+### 🎬 Video Speed Controller & Power Tools
+- **On-Video Overlay:** Speed controls (`0.25x`–`4.0x`), custom presets, `±5s` seek jumps, Picture-in-Picture (PiP), native-resolution **PNG frame screenshot**, and **Audio Volume Booster (up to 300%)**.
+
+---
+
+## 🎨 Design & User Experience
+
+- **GitHub/X Dark Theme Popup:** Tabbed extension dashboard (Settings, Filters, Video, CRM Directory, Engine status).
+- **Non-Intrusive Timeline Pills:** Compact badges and subtle opacity dimming that preserve timeline readability.
+
+---
+
+## 🔒 Privacy & Offline First
+
+All intercepted metadata, CRM tags, private notes, and filter configurations are processed and stored **100% locally** in your browser. Zero external servers, zero telemetry, and zero tracking.
+
+---
+
+## 🏗️ Technical Architecture
+
+- **Standard:** Chrome Extension Manifest V3 (`x-follower-badge/manifest.json`)
+- **Core Files:** `interceptor.js` (`MAIN` world GraphQL sniffer), `content.js` (DOM observer, badge injector, thread unroller, video tools), `styles.css`, `popup.html`, `popup.css`, `popup.js`
+- **Browsers:** Google Chrome, Brave, Microsoft Edge, and Chromium-based browsers
+
+---
+
+## 📚 Documentation & Blueprint
+
+- [`x-follower-badge/README.md`](x-follower-badge/README.md) &ndash; Extension package notes, installation steps, and architecture file reference.
+
+---
+
+## 📦 Changelog & Releases
+
+Releases are available under GitHub [Releases](https://github.com/aajli-Abdallah/X-follower-tracker/releases):
+- [X-follower-tracker v3.0.0](https://github.com/aajli-Abdallah/X-follower-tracker/releases/tag/v3.0.0) &ndash; Smart Feed Filtering & Anti-Spam Engine (Filters tab) and Thread Unroller & Reader Mode with Markdown export.
+- [X-follower-tracker v2.0.4](https://github.com/aajli-Abdallah/X-follower-tracker/releases/tag/v2.0.4) &ndash; Fixed modal/lightbox video speed pill leaks, occlusion testing, and native fullscreen support.
+- [X-follower-tracker v2.0.3](https://github.com/aajli-Abdallah/X-follower-tracker/releases/tag/v2.0.3) &ndash; Video Speed Controller, PiP, frame screenshots, and 300% audio boost.
+- [X-follower-tracker v2.0.2](https://github.com/aajli-Abdallah/X-follower-tracker/releases/tag/v2.0.2) &ndash; Permanent dimmer lock on hover and React Fiber extraction engine.
+
+---
+
+## 🗺️ Roadmap
+
+- [x] **v2.0.0 – v2.0.4:** Zero-network interceptor, CRM-Lite tags & notes, React Fiber extraction, video speed power suite, modal/fullscreen fixes.
+- [x] **v3.0.0:** Smart feed filtering & anti-spam shields, Thread Unroller & Markdown Reader Mode.
+- [ ] **Future:** Custom filter presets export/import and keyboard navigation in Thread Reader.
+
+---
+
+## 👤 Author
+
+**AAJLI Abdallah**  
+- 📧 Email: [ingenieur.aajli@gmail.com](mailto:ingenieur.aajli@gmail.com)  
+- 🐙 GitHub: [@aajli-Abdallah](https://github.com/aajli-Abdallah)  
+- 🌐 Website: [aajli.com](https://aajli.com)  
+
+© 2026 AAJLI Abdallah. All rights reserved.

@@ -1,6 +1,17 @@
-# X Follower Tracker & Enhancer (v2.0.4)
+# X Follower Tracker & Enhancer (v3.0.0)
 
-A powerful, lightweight Chromium extension (Manifest V3) that enriches your X (Twitter) experience with real-time author follower badges, trust & quality signals, inline CRM tagging & private notes, video speed power suite, and automatic "Show more" post expansion.
+A powerful, lightweight Chromium extension (Manifest V3) that enriches your X (Twitter) experience with real-time author follower badges, trust & quality signals, inline CRM tagging & private notes, smart feed filtering, distraction-free thread unroller, video speed power suite, and automatic "Show more" post expansion.
+
+## 🚀 What's New in v3.0.0
+
+- 🛡️ **Smart Feed Filtering & Anti-Spam Engine** (new **Filters** tab):
+  - **Filter Action Modes**: Dim opacity, collapse into a 1-line reveal bar (`🔇 Filtered · Show`), or hide completely.
+  - **Tag-Based Rules**: Highlight `[VIP]`, `[Founder]`, `[VC]`, `[Dev]` posts with an accent bar, and auto-filter `[Spam]` / `[Bot]` tagged accounts.
+  - **Anti-Spam Shields**: Filter low-follower Blue-Check accounts, low follower/following ratio accounts, `🐣 New` (<30d) accounts, and native Promoted/Ad posts.
+  - **Muted Keywords & Regex**: Filter posts by comma/newline-separated words or `/regex/i` patterns.
+- 🧵 **Thread Unroller & Reader Mode**:
+  - Adds a **`🧵 Read Thread`** pill on thread pages powered by intercepted `TweetDetail` GraphQL payloads + live DOM fallback.
+  - Opens a clean, distraction-free Reader Modal with font sizing (`A-`/`A+`), media previews, 1-click **Copy Markdown**, and **Save `.md`**.
 
 ## 🚀 What's New in v2.0.4
 

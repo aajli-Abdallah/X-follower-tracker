@@ -1,17 +1,20 @@
-// X Follower Tracker & Enhancer - Zero-Network Interceptor (v2.0.4)
+// X Follower Tracker & Enhancer - Zero-Network Interceptor (v3.0.0)
 // Runs in MAIN world (page context).
-// Extracts author metadata from:
+// Extracts author metadata & thread payloads from:
 // 1. React Fiber instances on DOM nodes (Instant 0ms, covers SSR & initial tweets)
-// 2. Intercepted fetch / XHR timeline responses
+// 2. Intercepted fetch / XHR timeline & TweetDetail responses
 // 3. Twitter's live Webpack bundle query ID registry
 
 (() => {
   if (window.__XFB_INTERCEPTOR_INITIALIZED__) return;
   window.__XFB_INTERCEPTOR_INITIALIZED__ = true;
 
-  // Global buffer so content.js can retrieve profiles anytime without missing messages
+  // Global buffers so content.js can retrieve profiles & thread tweets anytime without missing messages
   if (!window.__XFB_BUFFER__) {
     window.__XFB_BUFFER__ = new Map();
+  }
+  if (!window.__XFB_TWEET_BUFFER__) {
+    window.__XFB_TWEET_BUFFER__ = new Map(); // tweetId -> tweetObj
   }
 
   function emitProfiles(profiles) {
@@ -194,6 +197,105 @@
     return extracted;
   }
 
+  function emitTweets(tweets) {
+    if (!tweets || !tweets.length) return;
+    for (const t of tweets) {
+      if (t && t.id) {
+        window.__XFB_TWEET_BUFFER__.set(t.id, t);
+      }
+    }
+    window.postMessage(
+      {
+        type: "__XFB_TWEETS_INTERCEPTED__",
+        tweets,
+      },
+      "*"
+    );
+  }
+
+  function extractTweetsFromPayload(root) {
+    const tweets = new Map();
+    if (!root || typeof root !== "object") return tweets;
+
+    const stack = [root];
+    let count = 0;
+
+    while (stack.length > 0 && count < 6000) {
+      count++;
+      const obj = stack.pop();
+      if (!obj || typeof obj !== "object") continue;
+
+      const legacy = obj.legacy;
+      const tweetId = obj.rest_id || legacy?.id_str;
+      if (legacy && typeof legacy.full_text === "string" && tweetId) {
+        const userResult = obj.core?.user_results?.result || obj.user_results?.result;
+        const userLegacy = userResult?.legacy || userResult?.user?.legacy;
+        if (userLegacy && userLegacy.screen_name && !tweets.has(tweetId)) {
+          // Prefer long-form note_tweet text when available
+          let fullText =
+            obj.note_tweet?.note_tweet_results?.result?.text ||
+            legacy.full_text;
+
+          // Expand t.co URLs if entities are present
+          const urls =
+            obj.note_tweet?.note_tweet_results?.result?.entity_set?.urls ||
+            legacy.entities?.urls;
+          if (Array.isArray(urls)) {
+            for (const u of urls) {
+              if (u.url && u.expanded_url) {
+                fullText = fullText.split(u.url).join(u.expanded_url);
+              }
+            }
+          }
+
+          // Collect media URLs (photos / video thumbnails)
+          const mediaList = [];
+          const extMedia = legacy.extended_entities?.media || legacy.entities?.media;
+          if (Array.isArray(extMedia)) {
+            for (const m of extMedia) {
+              if (m.media_url_https) {
+                mediaList.push({
+                  type: m.type || "photo",
+                  url: m.media_url_https,
+                });
+                // Strip trailing t.co media link from text
+                if (m.url) fullText = fullText.split(m.url).join("").trim();
+              }
+            }
+          }
+
+          tweets.set(tweetId, {
+            id: String(tweetId),
+            conversationId: String(legacy.conversation_id_str || tweetId),
+            inReplyToId: legacy.in_reply_to_status_id_str ? String(legacy.in_reply_to_status_id_str) : null,
+            handle: userLegacy.screen_name.toLowerCase(),
+            screenName: userLegacy.screen_name,
+            name: userLegacy.name || userLegacy.screen_name,
+            avatar: userLegacy.profile_image_url_https || null,
+            verified: Boolean(userResult?.is_blue_verified || userLegacy.verified),
+            text: fullText.trim(),
+            createdAt: legacy.created_at || null,
+            media: mediaList,
+          });
+        }
+      }
+
+      if (Array.isArray(obj)) {
+        for (let i = 0; i < obj.length; i++) {
+          if (obj[i] && typeof obj[i] === "object") stack.push(obj[i]);
+        }
+      } else {
+        for (const key of Object.keys(obj)) {
+          if (key === "display_text_range") continue;
+          const val = obj[key];
+          if (val && typeof val === "object") stack.push(val);
+        }
+      }
+    }
+
+    return tweets;
+  }
+
   function handleJsonResponse(url, data) {
     try {
       const queryMatch = url.match(/\/i\/api\/graphql\/([a-zA-Z0-9_-]+)\/UserByScreenName/);
@@ -204,6 +306,11 @@
       const userMap = extractUsersFromPayload(data);
       if (userMap.size > 0) {
         emitProfiles(Array.from(userMap.values()));
+      }
+
+      const tweetMap = extractTweetsFromPayload(data);
+      if (tweetMap.size > 0) {
+        emitTweets(Array.from(tweetMap.values()));
       }
     } catch (err) {
       console.debug("[XFB-Interceptor] Parsing error:", err);
@@ -267,12 +374,14 @@
       const qId = findWebpackQueryId();
       if (qId) emitQueryId(qId);
 
-      // Send all buffered profiles
+      // Send all buffered profiles & tweets
       const allBuffered = Array.from(window.__XFB_BUFFER__.values());
+      const allTweets = Array.from(window.__XFB_TWEET_BUFFER__.values());
       window.postMessage(
         {
           type: "__XFB_SYNC_RESPONSE__",
           profiles: allBuffered,
+          tweets: allTweets,
           queryId: window.__XFB_LIVE_QUERY_ID__ || qId || null,
         },
         "*"
